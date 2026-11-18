@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GVT - EA6 - Fliegende Kugeln</title>
+    <link rel="icon" href="data:,">
+
+    <!-- START EA6 - Seitengestaltung (auf EA5 aufgebaut) -->
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 24px;
+            font-family: Arial, sans-serif;
+            color: #202936; background: #f3f5f9;
+        }
+        main { max-width: 950px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 24px; }
+        h1 { margin-bottom: 8px; }
+        header h2 { margin: 8px 0; }
+        header p, .hint { color: #637085; }
+        canvas {
+            display: block; width: 100%; height: auto;
+            background: #101524; border: 1px solid #27354b;
+            border-radius: 10px;
+        }
+        .status {
+            text-align: center; margin: 12px 0 24px;
+            color: #48566a; font-size: 14px; line-height: 1.7;
+        }
+        .panel {
+            background: white; padding: 22px; border-radius: 10px;
+            margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0, 0, 0, .06);
+        }
+        .panel h2 { font-size: 19px; margin-top: 0; }
+        .button-row {
+            display: flex; flex-wrap: wrap; gap: 12px;
+            justify-content: center; align-items: center;
+        }
+        button {
+            padding: 10px 17px; border: none; border-radius: 6px;
+            background: #263b61; color: white;
+            font-size: 15px; cursor: pointer;
+        }
+        button:hover { background: #385b93; }
+        button:focus-visible, input:focus-visible, a:focus-visible {
+            outline: 3px solid #479cff; outline-offset: 3px;
+        }
+        .speed-control {
+            display: flex; justify-content: center; align-items: center;
+            gap: 14px; margin-top: 20px; flex-wrap: wrap;
+        }
+        #speed { width: 230px; accent-color: #263b61; }
+        .controls ul { padding-left: 25px; line-height: 1.9; }
+        .description { line-height: 1.75; }
+        .sources { line-height: 1.8; }
+        .sources a { color: #245b9d; overflow-wrap: anywhere; }
+        .hint { font-size: 13px; }
+        kbd {
+            background: #eef2f8; padding: 2px 6px;
+            border: 1px solid #d1d9e5; border-radius: 4px;
+            font-family: inherit; font-size: .95em;
+        }
+    </style>
+    <!-- END EA6 - Seitengestaltung -->
+</head>
+<body>
+<main>
+    <header>
+        <h1>GVT - Einsendeaufgabe 6</h1>
+        <h2>Objekte bewegen – fliegende Kugeln</h2>
+        <p>Interaktive WebGL-Animation von vier Kugeln und einem rotierenden Torus</p>
+    </header>
+
+    <!-- START EA6 - WebGL-Szene und Status -->
+    <canvas id="glCanvas" width="960" height="600">
+        Dein Browser unterstützt kein HTML-Canvas.
+    </canvas>
+    <div class="status">
+        <div id="animationStatus" aria-live="polite">Animation wird vorbereitet ...</div>
+        <div id="cameraStatus">Kamerawerte werden geladen ...</div>
+    </div>
+    <!-- END EA6 - WebGL-Szene und Status -->
+
+    <!-- START EA6 - Animationssteuerung -->
+    <section class="panel">
+        <h2>Animation</h2>
+        <div class="button-row">
+            <button type="button" id="toggleAnimation">Animation pausieren (A)</button>
+            <button type="button" id="singleStep">Einzelschritt (K)</button>
+            <button type="button" id="resetAnimation">Zurücksetzen (R)</button>
+        </div>
+        <div class="speed-control">
+            <label for="speed">Geschwindigkeit:</label>
+            <input id="speed" type="range" min="0.25" max="2" step="0.25" value="1">
+            <output id="speedValue" for="speed">1,00×</output>
+        </div>
+        <p class="hint">Die Animation läuft beim Öffnen automatisch. Einzelschritte pausieren sie.</p>
+    </section>
+    <!-- END EA6 - Animationssteuerung -->
+
+    <!-- START EA6 - Bedienungshinweise -->
+    <section class="panel controls">
+        <h2>Steuerung</h2>
+        <ul>
+            <li><kbd>A</kbd>: Automatische Kugel- und Torusbewegung starten / pausieren</li>
+            <li><kbd>K</kbd>: Alle vier Kugeln und den Torus um einen Schritt bewegen</li>
+            <li><kbd>R</kbd>: Animation zurücksetzen und anhalten</li>
+            <li><kbd>←</kbd> / <kbd>→</kbd>: Kamera um die Szene drehen</li>
+            <li><kbd>↑</kbd> / <kbd>↓</kbd>: Kamerahöhe verändern</li>
+            <li><kbd>N</kbd>: Kameraradius verkleinern</li>
+            <li><kbd>Shift</kbd> + <kbd>N</kbd>: Kameraradius vergrößern</li>
+            <li>Schaltflächen und Regler: gleiche Funktionen auch ohne Tastatur</li>
+        </ul>
+    </section>
+    <!-- END EA6 - Bedienungshinweise -->
+
+    <!-- START EA6 - Dokumentation -->
+    <section class="panel description">
+        <h2>Beschreibung der Anwendung</h2>
+        <p>
+            Die Szene besteht aus einem Torus, vier verschiedenfarbigen Kugeln
+            und einer Gitterebene. Die Geometrien werden in JavaScript erzeugt
+            und mit WebGL dargestellt. Die Kamera stammt in ihrer Grundstruktur
+            aus meiner vorherigen Einsendeaufgabe EA5.
+        </p>
+        <p>
+            Alle vier Kugeln bewegen sich auf einer gemeinsamen Kreisbahn.
+            Ihre Winkel unterscheiden sich dauerhaft um 90°, wodurch sich die
+            Kugeln nie gegenseitig berühren. Die Kreisbahn führt einmal pro
+            Umlauf durch die freie Öffnung des Torus.
+        </p>
+        <p>
+            Die lokale Kreisbahn einer Kugel wird mit
+            <strong>x = a · (1 + cos(φ)), y = 0, z = a · sin(φ)</strong>
+            berechnet (a = 1,25). Der Kugelradius ist 0,22.
+            Für die anderen Kugeln wird jeweils π/2 zum Winkel addiert.
+        </p>
+        <p>
+            Der Torus hat einen Hauptradius von 0,95 und einen Rohrradius
+            von 0,32. Er rotiert um die Y-Achse, also nicht wie ein Autoreifen
+            um seine eigene Symmetrieachse. Die Flugbahnen werden mit derselben
+            Y-Rotation transformiert. Dadurch bleiben sämtliche Abstände
+            bei der gemeinsamen Animation erhalten.
+        </p>
+        <p>
+            Der kleinste Abstand zwischen der Oberfläche einer Kugel und
+            dem Torus beträgt mindestens 0,41 Längeneinheiten.
+            Benachbarte Kugelmittelpunkte sind circa 1,77 Längeneinheiten
+            voneinander entfernt (bei einem benötigten Mindestabstand von 0,44).
+            Die Gitterebene liegt unterhalb der bewegten Objekte.
+        </p>
+    </section>
+    <!-- END EA6 - Dokumentation -->
+
+    <!-- START EA6 - Quellen -->
+    <section class="panel sources">
+        <h2>Quellen</h2>
+        <ul>
+            <li>
+                <a href="https://vfhgvt.eduloop.de/" target="_blank" rel="noopener noreferrer">
+                    GVT – Graphical Visualisation Technologies (Modulskript)
+                </a>:
+                GRU (Grundkörper), KAP (Kamera und Perspektive) und
+                TFM (Transformationen und Bewegung, insbesondere 11.6–11.9).
+            </li>
+            <li>
+                <a href="https://glmatrix.net/" target="_blank" rel="noopener noreferrer">
+                    glMatrix
+                </a> – Matrixbibliothek, Version 2.8.1.
+            </li>
+            <li>
+                Eigene Vorarbeit: GVT-EA5 – Kamerabewegung und rekursive Kugel.
+            </li>
+        </ul>
+        <p class="hint">Keine externen Bilddateien oder fertigen 3D-Modelle verwendet.</p>
+    </section>
+    <!-- END EA6 - Quellen -->
+</main>
+
+<!-- START EA6 - JavaScript-Einbindung (auf EA5 aufgebaut) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gl-matrix/2.8.1/gl-matrix-min.js"></script>
+<script src="EA6-app.js"></script>
+<!-- END EA6 - JavaScript-Einbindung -->
+</body>
+</html>
