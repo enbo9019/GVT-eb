@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- START EA7 - Seitentitel -->
+    <title>GVT - EA7 - Z-Buffer Visualisierung</title>
+    <!-- END EA7 - Seitentitel -->
+    <link rel="icon" href="data:,">
+
+    <!-- START EA6 - Seitengestaltung (auf EA5 aufgebaut) -->
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 24px;
+            font-family: Arial, sans-serif;
+            color: #202936; background: #f3f5f9;
+        }
+        main { max-width: 950px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 24px; }
+        h1 { margin-bottom: 8px; }
+        header h2 { margin: 8px 0; }
+        header p, .hint { color: #637085; }
+        canvas {
+            display: block; width: 100%; height: auto;
+            background: #101524; border: 1px solid #27354b;
+            border-radius: 10px;
+        }
+        .status {
+            text-align: center; margin: 12px 0 24px;
+            color: #48566a; font-size: 14px; line-height: 1.7;
+        }
+        .panel {
+            background: white; padding: 22px; border-radius: 10px;
+            margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0, 0, 0, .06);
+        }
+        .panel h2 { font-size: 19px; margin-top: 0; }
+        .button-row {
+            display: flex; flex-wrap: wrap; gap: 12px;
+            justify-content: center; align-items: center;
+        }
+        button {
+            padding: 10px 17px; border: none; border-radius: 6px;
+            background: #263b61; color: white;
+            font-size: 15px; cursor: pointer;
+        }
+        button:hover { background: #385b93; }
+        button:focus-visible, input:focus-visible, a:focus-visible {
+            outline: 3px solid #479cff; outline-offset: 3px;
+        }
+        .speed-control {
+            display: flex; justify-content: center; align-items: center;
+            gap: 14px; margin-top: 20px; flex-wrap: wrap;
+        }
+        #speed { width: 230px; accent-color: #263b61; }
+        .controls ul { padding-left: 25px; line-height: 1.9; }
+        .description { line-height: 1.75; }
+        .sources { line-height: 1.8; }
+        .sources a { color: #245b9d; overflow-wrap: anywhere; }
+        .hint { font-size: 13px; }
+        kbd {
+            background: #eef2f8; padding: 2px 6px;
+            border: 1px solid #d1d9e5; border-radius: 4px;
+            font-family: inherit; font-size: .95em;
+        }
+
+    /* START EA7 - Gestaltung der Tiefenskala */
+    .depthLegend {
+        max-width: 500px;
+        margin: 20px auto;
+        padding: 10px 20px;
+        text-align: center;
+    }
+
+    .depthLegend h3 {
+        margin: 0 0 10px;
+        font-size: 15px;
+    }
+
+    .depthGradient {
+        height: 24px;
+        background: linear-gradient(
+            to right,
+         #000000,
+         #808080,
+         #ffffff
+        );
+        border: 1px solid #94a3b8;
+        border-radius: 5px;
+    }
+
+    .depthLabels {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 6px;
+        font-size: 13px;
+    }
+    /* END EA7 - Gestaltung der Tiefenskala */
+
+    </style>
+    <!-- END EA6 - Seitengestaltung -->
+</head>
+<body>
+<main>
+    
+    <!-- START EA7 - Header -->
+    <header>
+        <h1>GVT - Einsendeaufgabe 7</h1>
+        <h2>Z-Buffer Visualisierung</h2>
+        <p>Interaktive WebGL-Visualisierung von Tiefe und Verdeckungen</p>
+    </header>
+    <!-- END EA7 - Header -->
+
+    <!-- START EA6 - WebGL-Szene und Status -->
+    <canvas id="glCanvas" width="960" height="600">
+        Dein Browser unterstützt kein HTML-Canvas.
+    </canvas>
+    <div class="status">
+        <div id="cameraStatus">Kamerawerte werden geladen ...</div>
+
+    <!-- START EA7 - Tiefenskala -->
+    <div class="depthLegend">
+        <h3>Tiefenskala (Z-Buffer)</h3>
+
+        <div class="depthGradient"></div>
+
+        <div class="depthLabels">
+            <span>Nah (6.0)</span>
+            <span>Mitte (8.0)</span>
+            <span>Fern (10.0)</span>
+        </div>
+    </div>
+    <!-- END EA7 - Tiefenskala -->
+
+    </div>
+    <!-- END EA6 - WebGL-Szene und Status -->
+
+    <!-- START EA7 - Bedienungshinweise -->
+    <section class="panel controls">
+        <h2>Steuerung</h2>
+
+        <h3>Kamerabewegung</h3>
+        <ul>
+            <li><kbd>W</kbd>: Kamera nach oben bewegen</li>
+            <li><kbd>S</kbd>: Kamera nach unten bewegen</li>
+            <li><kbd>A</kbd>: Kamera nach links bewegen</li>
+            <li><kbd>D</kbd>: Kamera nach rechts bewegen</li>
+        </ul>
+
+        <p>
+            Die Kameraverschiebung ist auf beiden Achsen
+            auf den Bereich von -5.0 bis +5.0 begrenzt.
+        </p>
+
+        <h3>Szenenrotation</h3>
+        <ul>
+            <li><kbd>←</kbd>: Szene nach links drehen</li>
+            <li><kbd>→</kbd>: Szene nach rechts drehen</li>
+            <li><kbd>↑</kbd>: Szene nach oben drehen</li>
+            <li><kbd>↓</kbd>: Szene nach unten drehen</li>
+        </ul>
+
+        <h3>Zurücksetzen</h3>
+        <ul>
+            <li>
+                <kbd>R</kbd>: Kamera und Szenenrotation
+                zurücksetzen
+            </li>
+        </ul>
+
+        <p>
+            Falls die Szene durch die Kameraverschiebung
+            nicht mehr vollständig sichtbar ist, kann mit
+            der Taste R die Ausgangsperspektive
+            wiederhergestellt werden.
+        </p>
+    </section>
+    <!-- END EA7 - Bedienungshinweise -->
+    
+    <!-- START EA7 - Aufgabenbeschreibung -->
+    <section class="panel">
+        <h2>Aufgabenbeschreibung</h2>
+
+     <p>
+            In dieser Einsendeaufgabe wird eine interaktive
+            3D-Szene mittels WebGL dargestellt. Ziel ist die
+            Visualisierung des Z-Buffers anhand von Graustufen.
+        </p>
+
+        <p>
+            Die Szene besteht aus drei sich überschneidenden
+            Grundkörpern: einer rekursiv erzeugten Kugel,
+            einem Torus und einem Kegel. Eine zusätzliche
+            Gitterebene unterstützt die räumliche Wahrnehmung.
+        </p>
+
+        <h2>Technische Umsetzung</h2>
+
+        <p>
+            Die Geometrien werden algorithmisch erzeugt.
+            Mithilfe des Depth-Tests werden Verdeckungen
+            zwischen den Grundkörpern korrekt dargestellt.
+        </p>
+
+        <p>
+            Im Fragment-Shader wird der Tiefenwert über
+            gl_FragCoord.z ausgelesen, linearisiert und
+            anschließend als Graustufenwert ausgegeben.
+            Nahe Fragmente erscheinen dunkel, weiter
+            entfernte Fragmente dagegen hell.
+        </p>
+
+        <h3>Parameter der Tiefenvisualisierung</h3>
+
+        <ul>
+            <li>Near-Clipping-Plane: 1.0</li>
+            <li>Far-Clipping-Plane: 25.0</li>
+            <li>Minimale Visualisierungstiefe: 6.0</li>
+            <li>Maximale Visualisierungstiefe: 10.0</li>
+        </ul>
+
+        <p>
+            Tiefenwerte unterhalb des Visualisierungsbereichs
+            werden schwarz dargestellt. Tiefenwerte oberhalb
+            des Bereichs werden weiß dargestellt.
+        </p>
+    </section>
+    <!-- END EA7 - Aufgabenbeschreibung -->
+
+    <!-- START EA7 - Quellenangaben -->
+    <section class="panel">
+        <h2>Quellen</h2>
+        <ul>
+            <li>
+                Prof. Dr. Felix Gers:
+                GVT - Graphical Visualisation Technologies,
+                Modulskript VFHGVT.
+                <ul>
+                    <li>Kapitel 8 – KUF: Kurven und Flächen</li>
+                    <li>Kapitel 9 – GRU: Grundkörper</li>
+                    <li>Kapitel 10 – KAP: Kamera und Perspektive</li>
+                    <li>Kapitel 11 – TFM: Transformationen und Bewegung</li>
+                    <li>Kapitel 12 – SHA: Shader</li>
+                </ul>
+            </li>
+            <li>
+                NVIDIA:
+                <a href="https://developer.nvidia.com/blog/visualizing-depth-precision/"
+                target="_blank" rel="noopener noreferrer">
+                    Visualizing Depth Precision
+                </a>
+            </li>
+            <li>
+                <a href="https://glmatrix.net/"
+                target="_blank" rel="noopener noreferrer">
+                    glMatrix
+                </a>
+                – Matrixbibliothek, Version 2.8.1.
+            </li>
+            <li>
+                Eigene Einsendeaufgabe 5:
+                Kamerabewegung und Grundkörper.
+            </li>
+            <li>
+                Eigene Einsendeaufgabe 6:
+                WebGL-Grundstruktur, Kugel, Torus und Gitterebene.
+            </li>
+        </ul>
+        <p>
+            Die dargestellten Geometrien wurden selbst
+            algorithmisch erzeugt. Es wurde kein externes
+            Bildmaterial verwendet.
+        </p>
+    </section>
+    <!-- END EA7 - Quellenangaben -->
+
+</main>
+
+<!-- START EA7 - JavaScript-Einbindung (auf EA6 aufgebaut) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gl-matrix/2.8.1/gl-matrix-min.js"></script>
+<script src="EA7-app.js"></script>
+<!-- END EA7 - JavaScript-Einbindung -->
+
+</body>
+</html>
