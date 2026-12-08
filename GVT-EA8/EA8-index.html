@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- START EA8 - Seitentitel -->
+    <title>GVT - EA8 - Lichter auf einer Kreisbahn mit Toon Shading</title>
+    <link rel="icon" href="data:,">
+    <!-- END EA8 - Seitentitel -->
+    <!-- Seitengestaltung aus EA7 übernommen -->
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 24px;
+            font-family: Arial, sans-serif;
+            color: #202936; background: #f3f5f9;
+        }
+        main { max-width: 950px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 24px; }
+        h1 { margin-bottom: 8px; }
+        header h2 { margin: 8px 0; }
+        header p, .hint { color: #637085; }
+        canvas {
+            display: block; width: 100%; height: auto;
+            background: #101524; border: 1px solid #27354b;
+            border-radius: 10px;
+        }
+        .status {
+            text-align: center; margin: 12px 0 24px;
+            color: #48566a; font-size: 14px; line-height: 1.7;
+        }
+        .panel {
+            background: white; padding: 22px; border-radius: 10px;
+            margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0, 0, 0, .06);
+        }
+        .panel h2 { font-size: 19px; margin-top: 0; }
+        .button-row {
+            display: flex; flex-wrap: wrap; gap: 12px;
+            justify-content: center; align-items: center;
+        }
+        button {
+            padding: 10px 17px; border: none; border-radius: 6px;
+            background: #263b61; color: white;
+            font-size: 15px; cursor: pointer;
+        }
+        button:hover { background: #385b93; }
+        button:focus-visible, input:focus-visible, a:focus-visible {
+            outline: 3px solid #479cff; outline-offset: 3px;
+        }
+        .controls ul { padding-left: 25px; line-height: 1.9; }
+        .description { line-height: 1.75; }
+        .sources { line-height: 1.8; }
+        .sources a { color: #245b9d; overflow-wrap: anywhere; }
+        .hint { font-size: 13px; }
+        kbd {
+            background: #eef2f8; padding: 2px 6px;
+            border: 1px solid #d1d9e5; border-radius: 4px;
+            font-family: inherit; font-size: .95em;
+        }
+
+        /* START EA8 - Status und Legende */
+        button[aria-pressed="true"] { background: #196b60; }
+        .legend { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin: 12px 0; }
+        .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid #536278; margin-right: 5px; }
+        .light1 { background: #ffe04d; }
+        .light2 { background: #b8e6ff; }
+        .status strong { color: #263b61; }
+        @media (max-width: 550px) { body { padding: 12px; } h1 { font-size: 24px; } header h2 { font-size: 19px; } }
+        /* END EA8 - Status und Legende */
+    </style>
+</head>
+<body>
+<main>
+    <!-- START EA8 - Visualisierung und Interaktion -->
+    <header>
+        <h1>GVT - Einsendeaufgabe 8</h1>
+        <h2>Lichter auf einer Kreisbahn mit Toon Shading</h2>
+        <p>Interaktive WebGL-Visualisierung von Licht und Schattierung</p>
+    </header>
+    <canvas id="glCanvas" width="960" height="600" aria-label="3D-Szene mit zwei Kugeln, einem Torus und zwei beweglichen Lichtquellen">
+        Dein Browser unterstützt kein HTML-Canvas.
+    </canvas>
+    <div class="status" aria-live="polite">
+        <div>Aktiver Modus: <strong id="shaderStatus">Phong Shading</strong></div>
+        <div id="lightStatus">Lichtpositionen werden geladen ...</div>
+        <div class="legend">
+            <span><span class="dot light1"></span>Licht 1</span>
+            <span><span class="dot light2"></span>Licht 2</span>
+        </div>
+        <div>Die Markerfarben unterscheiden die Positionen. Beide Punktlichter sind weiß.</div>
+    </div>
+    <section class="panel controls">
+        <h2>Steuerung</h2>
+        <div class="button-row">
+            <button type="button" id="lightButton">Lichter bewegen (L)</button>
+            <button type="button" id="toonButton" aria-pressed="false">Toon Shading (T)</button>
+            <button type="button" id="markerButton" aria-pressed="true">Lichtmarker (M)</button>
+            <button type="button" id="resetButton">Zurücksetzen (R)</button>
+        </div>
+        <ul>
+            <li><kbd>L</kbd> / <kbd>l</kbd>: Beide Lichter gleichzeitig um 15° weiterbewegen (ein Schritt pro Tastendruck).</li>
+            <li><kbd>T</kbd>: Toon Shading ein- oder ausschalten.</li>
+            <li><kbd>←</kbd> / <kbd>→</kbd>: Kamera um die Szene bewegen.</li>
+            <li><kbd>↑</kbd> / <kbd>↓</kbd>: Kamerahöhe verändern.</li>
+            <li><kbd>M</kbd>: Lichtmarker und Kreisbahn ein- oder ausblenden. Die Beleuchtung bleibt aktiv.</li>
+            <li><kbd>R</kbd>: Ausgangszustand wiederherstellen.</li>
+        </ul>
+    </section>
+    <!-- END EA8 - Visualisierung und Interaktion -->
+    <!-- START EA8 - Aufgabenbeschreibung und Erweiterung -->
+    <section class="panel description">
+        <h2>Aufgabenbeschreibung</h2>
+        <p>Die Szene basiert auf BEL-02 und BEL-03 des Modulskripts: Ein roter Torus, zwei farbige Kugeln und eine graue Bodenebene ohne spekularen Anteil. Zwei weiße Punktlichtquellen bewegen sich mit 180° Winkelabstand auf einer gemeinsamen Kreisbahn in der XZ-Ebene. Ihre Höhe und ihr Radius bleiben konstant. Die Lichtpositionen werden im Weltkoordinatensystem berechnet und sind unabhängig von der Kamera.</p>
+        <p>Die Kreisbahn wird durch x = r · cos(α), y = h und z = r · sin(α) beschrieben. Bei jedem Tastendruck auf L wird der Winkel α um 15° erhöht. Die zweite Lichtquelle verwendet α + 180°.</p>
+        <h2>Erweiterung: Toon Shading (umgesetzt)</h2>
+        <p>Die Beleuchtung wird nach dem Phong-Beleuchtungsmodell im Fragment-Shader berechnet. Beim Toon Shading werden die diffusen Beleuchtungsanteile jeder Lichtquelle auf vier Stufen begrenzt. Glanzlichter werden mit einem Schwellwert stilisiert. Die Materialfarben bleiben erhalten. Taste T wechselt zwischen kontinuierlicher und abgestufter Beleuchtung. Beide Lichtquellen bleiben in beiden Modi beweglich.</p>
+    </section>
+    <!-- END EA8 - Aufgabenbeschreibung und Erweiterung -->
+    <!-- START EA8 - Quellenangaben -->
+    <section class="panel sources">
+        <h2>Quellen</h2>
+        <ul>
+            <li>Prof. Dr. Felix Gers: GVT – Graphical Visualisation Technologies, Modulskript VFHGVT, Kapitel 9 (Grundkörper), 10 (Kamera), 11 (Transformationen) und 14 (Beleuchtung), insbesondere BEL-02, BEL-03 und BEL-04, S. 400–410.</li>
+            <li><a href="https://de.wikipedia.org/wiki/Cel_Shading" target="_blank" rel="noopener noreferrer">Wikipedia – Cel Shading</a> (Prinzip der diskreten Helligkeitsstufen).</li>
+            <li><a href="https://en.wikibooks.org/wiki/GLSL_Programming/Unity/Toon_Shading" target="_blank" rel="noopener noreferrer">Wikibooks – GLSL Programming / Unity / Toon Shading</a> (Schwellwerte für diffuse Beleuchtung und Glanzlichter).</li>
+            <li>Eigene Einsendeaufgaben EA5, EA6 und EA7: WebGL-Grundstruktur, Torus, rekursive Kugel und Seitengestaltung.</li>
+        </ul>
+        <p>Alle Geometrien wurden algorithmisch erzeugt. Es wurde kein externes Bildmaterial verwendet.</p>
+    </section>
+    <!-- END EA8 - Quellenangaben -->
+</main>
+<!-- START EA8 - JavaScript-Einbindung -->
+<script src="EA8-app.js"></script>
+<!-- END EA8 - JavaScript-Einbindung -->
+</body>
+</html>
